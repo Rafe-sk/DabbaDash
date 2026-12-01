@@ -177,7 +177,9 @@ def detect_and_parse_report(filepath: str) -> tuple:
     if isinstance(data, dict) and data.get("tool") == "DabbaDash API Fuzzer" and isinstance(data.get("findings"), list):
         return "API Fuzzer", _parse_api_fuzzer(data)
 
-    # Schema 6: List-based reports (Gitleaks JSON array or pip-audit list format)
+    # Schema 6: List-based reports (Gitleaks JSON array, null when empty, or pip-audit list format)
+    if data is None and "gitleaks" in os.path.basename(filepath).lower():
+        return "Gitleaks", []
     if isinstance(data, list):
         if len(data) == 0:
             # Valid empty findings array (e.g. Gitleaks 0 secrets found)

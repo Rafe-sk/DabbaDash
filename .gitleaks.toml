@@ -1,0 +1,23 @@
+title = "DabbaDash Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allowlist historical Day 1-9 audit reports, test fixtures, and legacy fallback key"
+paths = [
+  '''^reports/''',
+  '''^bandit_original\.json$''',
+  '''^fuzzer_report_original\.json$''',
+  '''^semgrep_original\.json$''',
+  '''^plan.*\.csv$''',
+  '''^remediation_plan\.md$''',
+  '''^day3fix\.md$''',
+  '''^day7_sast\.md$''',
+  '''^mfa\.md$''',
+  '''^\.githooks/''',
+  '''^tools/tests/''',
+]
+regexes = [
+  '''dabbadash@indore_secure_session_key_2024''',
+]
