@@ -31,6 +31,9 @@ def load_app_module(target):
     spec = importlib.util.spec_from_file_location(mod_name, app_path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
+    test_db = os.environ.get("DABBADASH_TEST_DB")
+    if target != "original" and test_db and os.path.isfile(test_db):
+        module.DB_PATH = test_db
     module.init_db()
     return module
 

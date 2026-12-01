@@ -173,10 +173,10 @@ def get_target_endpoints():
             "method": "POST",
             "content_type": "json",
             "auth_required": False,
-            "baseline": {"username": "admin", "password": "Password@123"},
+            "baseline": {"username": "admin", "password": "Password@123"},  # nosec B105
             "fields": {
                 "username": "string",
-                "password": "string"
+                "password": "string"  # nosec B105
             }
         },
         {
@@ -187,7 +187,7 @@ def get_target_endpoints():
             "auth_required": False,
             "baseline": {
                 "username": "fuzz_target",
-                "password": "Password@123",
+                "password": "Password@123",  # nosec B105
                 "full_name": "Fuzz User",
                 "phone": "9998887777",
                 "address": "123 Test Street",
@@ -195,7 +195,7 @@ def get_target_endpoints():
             },
             "fields": {
                 "username": "string",
-                "password": "string",
+                "password": "string",  # nosec B105
                 "full_name": "string",
                 "phone": "string",
                 "address": "string",
@@ -277,8 +277,8 @@ def get_target_endpoints():
             "method": "POST",
             "content_type": "form",
             "auth_required": False,
-            "baseline": {"username": "admin", "password": "Password@123"},
-            "fields": {"username": "string", "password": "string"}
+            "baseline": {"username": "admin", "password": "Password@123"},  # nosec B105
+            "fields": {"username": "string", "password": "string"}  # nosec B105
         },
         {
             "name": "Web Console Order Form",
@@ -345,8 +345,8 @@ def obtain_auth_headers(client: SafeHttpClient, base_url: str):
                 if token:
                     headers["Authorization"] = f"Bearer {token}"
                     return headers, f"Authenticated as '{user}'"
-        except Exception:
-            pass
+        except (json.JSONDecodeError, TypeError, ValueError):
+            continue
 
     # Fallback token for testing legacy unsigned Base64 (1:admin:admin)
     import base64
