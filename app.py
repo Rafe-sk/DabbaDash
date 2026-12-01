@@ -19,8 +19,8 @@ from argon2.exceptions import VerifyMismatchError
 import pyotp
 import qrcode
 import qrcode.image.svg
-from flask import (Flask, g, jsonify, redirect, render_template,
-                   render_template_string, request, session, url_for)
+from flask import (Flask, g, jsonify, redirect, render_template, request,
+                   session, url_for)
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "orders.db")
@@ -477,12 +477,6 @@ def index():
     if not user:
         return redirect(url_for("login"))
     return redirect(url_for(user["role"] + "_home"))
-
-@app.route('/vulnerable-test-preview')
-def test_vulnerable_preview():
-    user_input = request.args.get('name', 'Guest')
-    template = "<h3>Welcome {{ name | safe }}</h3>"
-    return render_template_string(template, name=user_input)
 
 
 @app.route("/login", methods=["GET", "POST"])
