@@ -1,0 +1,19 @@
+{
+  "tool": "DabbaDash API Fuzzer",
+  "target": "http://127.0.0.1:5050",
+  "timestamp": "2026-11-25T13:36:12.099309",
+  "scope_guard_verified": true,
+  "summary": {
+    "total_endpoints": 12,
+    "total_requests": 367,
+    "status_distribution": {
+      "2xx": 138,
+      "3xx": 0,
+      "4xx": 229,
+      "5xx": 0
+    },
+    "findings_count": 0,
+    "result": "PASS"
+  },
+  "findings": []
+}

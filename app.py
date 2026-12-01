@@ -753,10 +753,26 @@ def admin_home():
 # F-03: Anyone can register as admin -> Strictly forces role to customer
 @app.route("/api/v1/register", methods=["POST"])
 def api_register():
-    data = request.get_json(silent=True) or {}
-    username = data.get("username", "").strip()
-    password = data.get("password", "")
-    full_name = data.get("full_name", "").strip()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"error": "Invalid JSON format"}), 400
+
+    username = data.get("username")
+    password = data.get("password")
+    full_name = data.get("full_name")
+    phone = data.get("phone", "")
+    address = data.get("address", "")
+
+    # Strict type checks to prevent unhandled AttributeError/TypeError
+    if not isinstance(username, str) or not isinstance(password, str) or not isinstance(full_name, str):
+        return jsonify({"error": "username, password and full_name must be strings"}), 400
+    if not isinstance(phone, str) or not isinstance(address, str):
+        return jsonify({"error": "phone and address must be strings"}), 400
+
+    username = username.strip()
+    full_name = full_name.strip()
+    phone = phone.strip()
+    address = address.strip()
 
     if not username or not password or not full_name:
         return jsonify({"error": "username, password and full_name are required"}), 400
@@ -770,7 +786,7 @@ def api_register():
         cur = db.execute(
             "INSERT INTO users (username, password, full_name, role, phone, address, restaurant_id, mfa_secret, mfa_enabled, last_totp_code) "
             "VALUES (?, ?, ?, 'customer', ?, ?, NULL, NULL, 0, NULL)",
-            (username, hash_password(password), full_name, data.get("phone", "").strip(), data.get("address", "").strip())
+            (username, hash_password(password), full_name, phone, address)
         )
         db.commit()
     except sqlite3.IntegrityError:
@@ -780,9 +796,18 @@ def api_register():
 
 @app.route("/api/v1/login", methods=["POST"])
 def api_login():
-    data = request.get_json(silent=True) or {}
-    username = data.get("username", "").strip()
-    password = data.get("password", "")
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify({"ok": False, "error": "Invalid JSON format"}), 400
+
+    username = data.get("username")
+    password = data.get("password")
+
+    # Strict type checks to prevent unhandled AttributeError on .strip() or .encode()
+    if not isinstance(username, str) or not isinstance(password, str):
+        return jsonify({"ok": False, "error": "username and password must be strings"}), 400
+
+    username = username.strip()
     ip = request.remote_addr
 
     user, err = check_login(username, password, ip)
@@ -819,9 +844,36 @@ def api_menu(rid):
 def api_orders():
     db = get_db()
     if request.method == "POST":
-        data = request.get_json(silent=True) or {}
-        qty = {str(i.get("menu_id")): i.get("qty", 0) for i in data.get("items", [])}
-        oid = create_order(g.user["id"], data.get("restaurant_id"), qty, data.get("delivery_note", ""))
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return jsonify({"error": "Invalid JSON format"}), 400
+
+        restaurant_id = data.get("restaurant_id")
+        items = data.get("items")
+        delivery_note = data.get("delivery_note", "")
+
+        # Strict type and boundary checks to prevent unhandled TypeError/ValueError/OverflowError
+        if not isinstance(restaurant_id, int) or isinstance(restaurant_id, bool) or not (0 < restaurant_id < 2147483647):
+            return jsonify({"error": "restaurant_id must be a valid positive integer"}), 400
+        if not isinstance(items, list):
+            return jsonify({"error": "items must be a list"}), 400
+        if not isinstance(delivery_note, str):
+            return jsonify({"error": "delivery_note must be a string"}), 400
+
+        qty = {}
+        for i in items:
+            if not isinstance(i, dict):
+                return jsonify({"error": "item elements must be objects"}), 400
+            m_id = i.get("menu_id")
+            q = i.get("qty", 0)
+            if not isinstance(m_id, int) or isinstance(m_id, bool):
+                return jsonify({"error": "menu_id must be an integer"}), 400
+            if not isinstance(q, int) or isinstance(q, bool):
+                return jsonify({"error": "qty must be an integer"}), 400
+            if q > 0:
+                qty[str(m_id)] = q
+
+        oid = create_order(g.user["id"], restaurant_id, qty, delivery_note.strip())
         if not oid:
             return jsonify({"error": "invalid items or restaurant"}), 400
         return jsonify(dict(db.execute("SELECT * FROM orders WHERE id=?", (oid,)).fetchone())), 201
