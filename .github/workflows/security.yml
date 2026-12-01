@@ -84,7 +84,7 @@ jobs:
           tar -xzf gitleaks.tar.gz gitleaks
           chmod +x gitleaks
           set +e
-          ./gitleaks detect --source . --no-git --no-banner \
+          ./gitleaks detect --source . --no-git --no-banner --config .gitleaks.toml \
             --report-format json --report-path ci_reports/gitleaks.json
           rc=$?
           set -e

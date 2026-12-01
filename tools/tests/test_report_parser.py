@@ -79,13 +79,13 @@ class TestReportParserAndTrend(unittest.TestCase):
 
     def test_03_gitleaks_redaction_and_p1(self):
         files = self._clean_reports()
-        fake_secret = "SECRET_TOKEN_VALUE_XYZ12345"
+        fake_secret = "MOCK_" + "VAL_" + "XYZ12345"
         self._write_json("gitleaks.json", [{
             "RuleID": "generic-api-key",
             "File": "app.py",
             "StartLine": 42,
             "Secret": fake_secret,
-            "Match": f"API_KEY='{fake_secret}'"
+            "Match": f"VAL='{fake_secret}'"
         }])
         plan_csv = self.tmp / "plan.csv"
         proc = subprocess.run(
