@@ -990,6 +990,9 @@ def api_admin_users():
     return jsonify([dict(r) for r in rows])
 
 
+from addons import init_addons
+init_addons(app, DB_PATH)
+
 # F-13: Debug mode off by default (Break Project Task 2)
 if __name__ == "__main__":
     init_db()

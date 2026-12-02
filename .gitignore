@@ -5,3 +5,4 @@ __pycache__/
 instance/
 day6_test_env.json
 ci_reports/
+logs/

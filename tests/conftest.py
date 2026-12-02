@@ -6,9 +6,12 @@ without modifying app.py or production orders.db.
 
 import json
 import os
+import sys
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
 ENV_PATH = BASE_DIR / "day6_test_env.json"
 TEST_DB_PATH = BASE_DIR / "instance" / "day6_test.db"
 

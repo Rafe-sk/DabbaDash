@@ -5,6 +5,8 @@ on:
     branches: [ main, master ]
   pull_request:
     branches: [ main, master ]
+  schedule:
+    - cron: '0 2 * * *'
   workflow_dispatch:
 
 permissions:
@@ -176,4 +178,30 @@ jobs:
             ci_reports/
             plan.csv
             trend.csv
+          retention-days: 90
+
+  nightly-anomaly-detector:
+    name: Nightly Activity Log Anomaly Detector (Day 12)
+    runs-on: ubuntu-latest
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate Sample Logs & Run Anomaly Detector
+        run: |
+          python addons/make_sample_logs.py
+          python detect.py logs/sample_activity.log --json logs/detector_report.json
+
+      - name: Upload Detector Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dabbadash-anomaly-detector-${{ github.run_number }}
+          path: logs/detector_report.json
           retention-days: 90
