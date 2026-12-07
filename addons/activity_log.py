@@ -35,9 +35,11 @@ def init_activity_log(app):
             "event": "request",
         }
         if request.method == "POST" and request.path in LOGIN_PATHS:
-            data = request.get_json(silent=True) or {}
+            raw_json = request.get_json(silent=True)
+            data = raw_json if isinstance(raw_json, dict) else {}
+            raw_username = request.form.get("username") or data.get("username") or ""
             entry["event"] = "login"
-            entry["username"] = (request.form.get("username") or data.get("username") or "")[:50]
+            entry["username"] = str(raw_username)[:50]
             entry["result"] = _login_result(resp)
         with open(log_file, "a", encoding="utf-8") as fh:
             fh.write(json.dumps(entry) + "\n")
