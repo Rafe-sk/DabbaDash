@@ -5,6 +5,7 @@ TRAINING APPLICATION - ITM Secure Application Development course.
 Hardened against all Day 3 review findings (F-01 through F-20).
 """
 import base64
+import functools
 import hashlib
 import hmac
 import io
@@ -420,6 +421,7 @@ def current_user():
 
 def login_required(role=None):
     def wrap(fn):
+        @functools.wraps(fn)
         def inner(*args, **kwargs):
             user = current_user()
             if not user:
@@ -428,7 +430,33 @@ def login_required(role=None):
                 log_access_denied(user["id"], user["role"], request.path, "role_mismatch")
                 return render_template("error.html", msg="Access denied"), 403
             return fn(*args, **kwargs)
-        inner.__name__ = fn.__name__
+        return inner
+    return wrap
+
+
+# Day 13 Zero Trust Control: Step-Up Re-Authentication (NIST SP 800-63B §7.2 / NIST SP 800-207 Tenets 3, 4, 6)
+STEP_UP_MAX_AGE_SECONDS = 300  # 5 minutes
+
+
+def fresh_login(max_age=STEP_UP_MAX_AGE_SECONDS):
+    """Require recent credential verification before opening sensitive pages."""
+    def wrap(fn):
+        @functools.wraps(fn)
+        def inner(*args, **kwargs):
+            user = current_user()
+            if not user:
+                return redirect(url_for("login"))
+            now = datetime.now().timestamp()
+            auth_time = session.get("auth_time", 0)
+            age = int(now - auth_time) if auth_time else -1
+            if not auth_time or (now - auth_time > max_age):
+                auth_logger.warning(
+                    "STEP_UP_REQUIRED: uid='%s' role='%s' path='%s' auth_age_s='%s'",
+                    user["id"], user["role"], request.path, age
+                )
+                session["next"] = request.path
+                return redirect(url_for("reauth"))
+            return fn(*args, **kwargs)
         return inner
     return wrap
 
@@ -506,6 +534,7 @@ def login():
             session.clear()
             session["user_id"] = user["id"]
             session["_last_active"] = datetime.now().timestamp()
+            session["auth_time"] = session["_last_active"]
             auth_logger.info("LOGIN_SUCCESS: user '%s' logged in", user["username"])
             return redirect(url_for("index"))
 
@@ -556,6 +585,7 @@ def mfa_enroll():
             session.clear()
             session["user_id"] = uid
             session["_last_active"] = datetime.now().timestamp()
+            session["auth_time"] = session["_last_active"]
             return redirect(url_for("index"))
         else:
             log_auth_failure(user["username"], request.remote_addr, "mfa_enroll_failed: " + msg)
@@ -587,6 +617,7 @@ def mfa_verify():
             session.clear()
             session["user_id"] = uid
             session["_last_active"] = datetime.now().timestamp()
+            session["auth_time"] = session["_last_active"]
             auth_logger.info("MFA_SUCCESS: admin '%s' authenticated with TOTP", user["username"])
             return redirect(url_for("index"))
         else:
@@ -738,8 +769,40 @@ def web_status(order_id):
     return redirect(url_for("index"))
 
 
+@app.route("/reauth", methods=["GET", "POST"])
+@login_required()
+def reauth():
+    user_info = current_user()
+    db = get_db()
+    user = db.execute("SELECT * FROM users WHERE id=?", (user_info["id"],)).fetchone()
+    if not user:
+        session.clear()
+        return redirect(url_for("login"))
+
+    error = None
+    if request.method == "POST":
+        if not validate_csrf():
+            return render_template("error.html", msg="Invalid CSRF token"), 400
+
+        password = request.form.get("password", "")
+        ip = request.remote_addr
+        if verify_and_rehash_password(user, password):
+            session["auth_time"] = datetime.now().timestamp()
+            auth_logger.info("STEP_UP_SUCCESS: uid='%s' user='%s' ip='%s'", user["id"], user["username"], ip)
+            next_url = session.pop("next", "/")
+            if not isinstance(next_url, str) or not next_url.startswith("/") or next_url.startswith("//"):
+                next_url = "/"
+            return redirect(next_url)
+
+        auth_logger.warning("STEP_UP_FAILED: uid='%s' user='%s' ip='%s'", user["id"], user["username"], ip)
+        error = "Incorrect password. Step-up verification failed."
+
+    return render_template("reauth.html", user=user_info, error=error)
+
+
 @app.route("/admin")
 @login_required("admin")
+@fresh_login(STEP_UP_MAX_AGE_SECONDS)
 def admin_home():
     user = current_user()
     db = get_db()
